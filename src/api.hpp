@@ -33,7 +33,7 @@ struct Unauthorized : std::runtime_error {
 struct LoginResponse {
     std::string error;  // "ok" on success
     std::string message;
-    std::string token;  // session token, or the verification token when error == device_verification_required
+    std::string token;  // session token, or the step's token when error is device_verification_required / totp_required
     long long user_id = 0;
     int role_access_level = 0;
     std::string master_token;
@@ -60,6 +60,9 @@ public:
     LoginResponse login(const std::string& email, const std::string& password,
                         const std::string& master_token = "");
     LoginResponse verify_device(const std::string& verification_token, const std::string& code);
+    // The second step for an account with an authenticator app: the token login() answered
+    // totp_required with, and a code from the app or a recovery code.
+    LoginResponse login_totp(const std::string& totp_token, const std::string& code);
     LoginResponse login_with_master_token(long long user_id, const std::string& master_token);
 
     // Call an authenticated endpoint ("GET", "POST", "PATCH" or "PUT" with a JSON body, or "DELETE").

@@ -90,6 +90,11 @@ std::string describe_login_error(const std::string& code) {
     if (code == "expired_code") return "That code has expired. Log in again to get a new one.";
     if (code == "invalid_token") return "This verification attempt is no longer valid. Log in again.";
     if (code == "invalid_master_token") return "The saved session has expired.";
+    if (code == "totp_wrong_code") return "That code is wrong. Check the time on your phone, or use a recovery code.";
+    if (code == "totp_locked") return "Too many wrong codes. Wait a while and log in again.";
+    if (code == "too_many_attempts") return "Too many wrong codes for this login. Log in again.";
+    if (code == "invalid_challenge") return "This login attempt has expired (5 minutes). Log in again.";
+    if (code == "totp_required") return "This account uses an authenticator app: a code is needed.";
     return "Login failed (" + code + ").";
 }
 
@@ -122,6 +127,10 @@ LoginResponse Client::login(const std::string& email, const std::string& passwor
 
 LoginResponse Client::verify_device(const std::string& verification_token, const std::string& code) {
     return post_login("/verify-device", {{"verificationToken", verification_token}, {"code", code}});
+}
+
+LoginResponse Client::login_totp(const std::string& totp_token, const std::string& code) {
+    return post_login("/login/totp", {{"totpToken", totp_token}, {"code", code}});
 }
 
 LoginResponse Client::login_with_master_token(long long user_id, const std::string& master_token) {

@@ -10,6 +10,14 @@ publishing behavior. The Linux leg of `gn-cli.yml` runs it against the full exec
 python3 tests/test_rsys.py --binary build/gn-cli -v
 ```
 
+`test_login.py` covers `auth login` the same way, against a mock of the auth endpoints:
+password logins, and accounts with an authenticator app, both with `--totp-code` and
+typed at the prompt (through a pseudo-terminal, so it skips that part on Windows):
+
+```sh
+python3 tests/test_login.py --binary build/gn-cli -v
+```
+
 For focused Linux development with a C++20 compiler, libcurl development files and
 nlohmann/json headers installed:
 

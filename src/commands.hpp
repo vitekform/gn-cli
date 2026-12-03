@@ -10,6 +10,7 @@ struct Context {
     bool json = false;    // info: print raw JSON
     std::string email;    // auth login: --email
     bool password_stdin = false;
+    std::string totp_code;  // auth login / register: --totp-code (authenticator or recovery code)
     std::string token;                // --token or $GN_TOKEN: a CLI token instead of the saved session
     std::vector<std::string> scopes;  // token create: --scope (repeatable, or comma-separated)
     std::string expires;              // token create: --expires

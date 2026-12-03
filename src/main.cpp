@@ -34,6 +34,7 @@ std::string full_help() {
               << "  " << green("auth login") << "          Log in and save the session\n"
               << "      -e, --email <email>   Email address (prompted when omitted)\n"
               << "      --password-stdin      Read the password from standard input\n"
+              << "      --totp-code <code>    Authenticator app code (or a recovery code), for scripts\n"
               << "  " << green("auth logout") << "         Forget the saved session\n"
               << "  " << green("auth register") << "       Create an account (then signs in, offers to verify the email)\n"
               << "  " << green("auth verify-email") << "   Email yourself a code and enter it\n"
@@ -370,6 +371,7 @@ Invocation parse(const std::vector<std::string>& args, Invocation inv) {
         else if (a == "--accept-terms") ctx.accept_terms = true;
         else if (a == "-y" || a == "--yes") ctx.yes = true;
         else if (a == "-f" || a == "--force") ctx.force = true;
+        else if (value("--totp-code", ctx.totp_code)) {}
         else if (value("--output", ctx.output) || value("-o", ctx.output)) {}
         else if (value("--part-size", ctx.part_size)) {}
         else if (value("--content-type", ctx.content_type)) {}
@@ -600,7 +602,7 @@ struct OptionSpec {
 constexpr OptionSpec kOptions[] = {
     {"--help", false}, {"--version", false}, {"--accept-terms", false}, {"--json", false}, {"--debug", false}, {"--no-unicode", false},
     {"--no-color", false}, {"--noninteractive", false}, {"--token", true}, {"--api-url", true}, {"--rsys-url", true},
-    {"--email", true}, {"--password-stdin", false}, {"--scope", true}, {"--expires", true}, {"--recursive", false},
+    {"--email", true}, {"--password-stdin", false}, {"--totp-code", true}, {"--scope", true}, {"--expires", true}, {"--recursive", false},
     {"--yes", false}, {"--force", false}, {"--output", true}, {"--part-size", true}, {"--content-type", true},
     {"--name", true}, {"--description", true}, {"--public", false}, {"--unlisted", false}, {"--private", false}, {"--title", true},
     {"--changelog", true}, {"--changelog-file", true}, {"--prerelease", false}, {"--stable", false},

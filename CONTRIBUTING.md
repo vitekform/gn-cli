@@ -10,6 +10,7 @@ NextGen backend, production credentials or any other repository.
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
 python3 tests/test_rsys.py --binary build/gn-cli -v
+python3 tests/test_login.py --binary build/gn-cli -v
 python3 tests/test_publish_manifest.py -v
 cmake --install build --prefix dist
 ./dist/bin/gn --version
@@ -18,7 +19,9 @@ cmake --install build --prefix dist
 
 The RSYS suite starts a local mock server and uses temporary directories and
 fake credentials. It checks publishing, compatibility selection, private
-downloads, multipart uploads and checksums without contacting production.
+downloads, multipart uploads and checksums without contacting production. The
+login suite does the same for `auth login` against a mock of the auth endpoints,
+including two-factor (authenticator app) sign-in.
 [tests/README.md](tests/README.md) describes focused builds and optional public
 rollout checks. Linux, Windows and macOS packaging is checked by CI, for every architecture.
 

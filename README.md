@@ -85,6 +85,18 @@ type in. `gn auth verify-email` does that part on its own later.
 pass show ganamaga | gn-cli auth login -e me@example.com --password-stdin
 ```
 
+If the account has two-factor authentication on (an authenticator app), `auth login`
+asks for the code after the password; a recovery code works in the same place. That
+step replaces the emailed new-device code. Scripts pass the current code with
+`--totp-code`:
+
+```
+pass show ganamaga | gn-cli auth login -e me@example.com --password-stdin --totp-code "$(oathtool --totp -b "$SECRET")"
+```
+
+Five wrong codes end that login attempt, and ten wrong codes in a row lock the
+account's code step for 15 minutes.
+
 ## S3 storage
 
 The same buckets as the web S3 browser. These need the `s3` permission; with a

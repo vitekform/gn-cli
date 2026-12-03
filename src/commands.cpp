@@ -66,8 +66,44 @@ int auth_login(const Context& ctx) {
 
 namespace {
 
-// Logs in with an email and password (and the emailed device code, if the server asks) and
-// saves the session. The second half of auth login, shared with auth register.
+// The authenticator step of a login (the server answered totp_required): --totp-code, or a
+// prompt. Codes from the app and recovery codes go in the same place; the server tells them
+// apart and ignores spaces and dashes. Every wrong code counts toward an account-wide lockout,
+// so only a plain wrong_code is asked again, and at most as often as the server allows.
+api::LoginResponse complete_totp(const Context& ctx, api::Client& client, const std::string& totp_token) {
+    if (!ctx.totp_code.empty()) {
+        api::LoginResponse lr = client.login_totp(totp_token, trim(ctx.totp_code));
+        if (lr.error == "wrong_code") lr.error = "totp_wrong_code";
+        return lr;
+    }
+    if (!term::interactive()) {
+        api::LoginResponse lr;
+        lr.error = "totp_required";
+        term::error("This account uses an authenticator app; pass the current code with --totp-code.");
+        std::cerr << "  Not interactive (" << term::noninteractive_reason() << ").\n";
+        return lr;
+    }
+    term::info("Two-factor authentication: enter the code from your authenticator app, or a recovery code.");
+    api::LoginResponse lr;
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        std::string code;
+        if (!term::prompt("Code:", code) || trim(code).empty()) {
+            lr = {};
+            lr.error = "totp_required";
+            term::error("No code given.");
+            return lr;
+        }
+        lr = client.login_totp(totp_token, trim(code));
+        if (lr.error != "wrong_code") break;
+        lr.error = "totp_wrong_code";
+        term::warn(api::describe_login_error(lr.error));
+    }
+    return lr;
+}
+
+// Logs in with an email and password (and the authenticator code or the emailed device code,
+// if the server asks) and saves the session. The second half of auth login, shared with auth
+// register.
 int sign_in(const Context& ctx, const std::string& email, const std::string& password) {
     auto existing = config::load();
     std::string url = ctx.api_url.empty() ? api::kDefaultUrl : ctx.api_url;
@@ -79,7 +115,11 @@ int sign_in(const Context& ctx, const std::string& email, const std::string& pas
     api::Client client(url, api::default_user_agent());
     api::LoginResponse lr = client.login(email, password, master);
 
-    if (lr.error == "device_verification_required") {
+    if (lr.error == "totp_required") {
+        // Replaces the emailed device code: a correct code also registers this device.
+        lr = complete_totp(ctx, client, lr.token);
+        if (lr.error == "totp_required") return 1;  // already explained
+    } else if (lr.error == "device_verification_required") {
         std::string verification_token = lr.token;
         term::info("New device. A verification code was sent to " + term::bold(email) + ".");
         if (!term::interactive()) {
@@ -100,7 +140,9 @@ int sign_in(const Context& ctx, const std::string& email, const std::string& pas
     }
 
     if (!lr.ok()) {
-        term::error(api::describe_login_error(lr.error.empty() ? "unknown" : lr.error));
+        // The server's own text for a lockout says until when.
+        if (lr.error == "totp_locked" && !lr.message.empty()) term::error(lr.message);
+        else term::error(api::describe_login_error(lr.error.empty() ? "unknown" : lr.error));
         return 1;
     }
 

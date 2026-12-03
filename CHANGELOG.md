@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0
+
+- `auth login` works for accounts with two-factor authentication (an authenticator app).
+  When the server answers `totp_required`, it asks for the code after the password; a
+  recovery code works at the same prompt. A wrong code is asked again, up to the five
+  tries a login attempt gets; a lockout, an expired attempt (5 minutes) or too many wrong
+  codes end it with the reason (a lockout says until when). This step replaces the emailed
+  new-device code. Before, such accounts got "Login failed (totp_required)".
+- `--totp-code <code>` passes the code for scripts (`--password-stdin` logins). Without it,
+  a non-interactive login to a 2FA account fails with a hint instead of hanging or guessing.
+- Needs the backend's `POST /api/v2/auth/login/totp` (already deployed with 2FA itself).
+- `tests/test_login.py`: login against a mock of the auth endpoints, run by CI on Linux.
+
 ## 2.2.1
 
 - Attempt HTTP/3 (QUIC) on HTTPS requests when linked against a `libcurl` built with HTTP/3
