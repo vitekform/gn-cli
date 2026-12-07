@@ -140,6 +140,9 @@ int sign_in(const Context& ctx, const std::string& email, const std::string& pas
     }
 
     if (!lr.ok()) {
+        // A terminated account's saved session is dead for good.
+        if (lr.error == api::kAccountTerminated && existing && existing->email == email && existing->api_url == url)
+            config::remove();
         // The server's own text for a lockout says until when.
         if (lr.error == "totp_locked" && !lr.message.empty()) term::error(lr.message);
         else term::error(api::describe_login_error(lr.error.empty() ? "unknown" : lr.error));

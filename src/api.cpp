@@ -95,6 +95,9 @@ std::string describe_login_error(const std::string& code) {
     if (code == "too_many_attempts") return "Too many wrong codes for this login. Log in again.";
     if (code == "invalid_challenge") return "This login attempt has expired (5 minutes). Log in again.";
     if (code == "totp_required") return "This account uses an authenticator app: a code is needed.";
+    if (code == kAccountTerminated)
+        return "Account terminated. An administrator terminated this account; it can no longer sign in, and "
+               "its sessions, tokens and licences (gn-cli's included) have been revoked.";
     return "Login failed (" + code + ").";
 }
 
@@ -102,8 +105,25 @@ Client::Client(std::string base_url, std::string user_agent) : base_(std::move(b
     while (!base_.empty() && base_.back() == '/') base_.pop_back();
 }
 
+namespace {
+
+// Whether a refusal is the server saying the account is terminated (403 account_terminated).
+bool is_terminated(const http::Response& res) {
+    if (res.status != 403) return false;
+    json j = json::parse(res.body, nullptr, false);
+    return j.is_object() && str_or_empty(j, "error") == kAccountTerminated;
+}
+
+}  // namespace
+
 LoginResponse Client::post_login(const std::string& path, const http::Form& form) {
     http::Response res = http::post_form(base_ + kAuth + path, form, {}, ua_);
+    // A code step (device, authenticator) of a terminated account ends in a 403, not a body.
+    if (is_terminated(res)) {
+        LoginResponse lr;
+        lr.error = kAccountTerminated;
+        return lr;
+    }
     if (res.status >= 400) throw ApiError(res.status, server_error(res));
     json j = parse_body(res);
 
@@ -148,14 +168,17 @@ http::Response Client::authed(const std::function<http::Response(const http::Hea
     };
 
     http::Response res = send(headers());
+    if (is_terminated(res)) throw AccountTerminated();
 
     if (res.status == 401 && !using_cli_token() && creds && !creds->master_token.empty()) {
         LoginResponse lr = login_with_master_token(creds->user_id, creds->master_token);
+        if (lr.error == kAccountTerminated) throw AccountTerminated();
         if (!lr.ok()) throw Unauthorized("your session has expired");
         creds->token = lr.token;
         if (!lr.master_token.empty()) creds->master_token = lr.master_token;
         config::save(*creds);
         res = send(headers());
+        if (is_terminated(res)) throw AccountTerminated();
     }
     if (res.status == 401)
         throw Unauthorized(using_cli_token() ? server_error(res) : "the server refused the saved session");

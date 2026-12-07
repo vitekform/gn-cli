@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.1
+
+- Terminated accounts. When an administrator has terminated the account, the server answers
+  `account_terminated` (a login's error code, or a 403 on any other call). gn-cli now says
+  "Account terminated" with what that means: the account can't sign in again, and its
+  sessions, tokens and licences, gn-cli's to use the services with it included, are revoked.
+  Before, it showed "Login failed (account_terminated)", "The server said no" or "your session
+  has expired". A saved session of a terminated account is removed, as it can never work again.
+- `tests/test_login.py` covers it: the login answer, the code steps' 403, and a saved session
+  refused later.
+
 ## 2.3.0
 
 - `auth login` works for accounts with two-factor authentication (an authenticator app).

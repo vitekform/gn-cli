@@ -775,6 +775,12 @@ int dispatch(Invocation& inv) {
                 rc = usage_error("unknown " + cmd + " subcommand '" + sub + "'");
             }
         }
+    } catch (const api::AccountTerminated&) {
+        term::error(api::describe_login_error(api::kAccountTerminated));
+        // The saved session is dead for good; keeping it would only fail the same way next time.
+        if (ctx.token.empty() && config::remove())
+            std::cerr << "  " << term::dim("Removed the saved session from " + config::credentials_path().string()) << '\n';
+        rc = 1;
     } catch (const api::Unauthorized& e) {
         if (!ctx.token.empty()) {
             term::error(std::string("The CLI token was refused: ") + e.what());

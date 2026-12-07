@@ -28,6 +28,7 @@ CHALLENGE = 'challenge-token-1'
 class State:
     def __init__(self):
         self.totp = True
+        self.terminated = False  # login answers account_terminated, /me a 403
         self.locked = False
         self.attempts = 0
         self.recovery_used = False
@@ -38,9 +39,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, body):
+    def reply(self, body, status=200):
         data = json.dumps(body).encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
@@ -58,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/v2/auth/login':
             if form.get('password') != 'hunter2':
                 return self.reply({'error': 'wrong_password'})
+            if st.terminated:
+                return self.reply({'error': 'account_terminated', 'message': 'Account terminated'})
             if st.totp:
                 return self.reply({'error': 'totp_required', 'token': CHALLENGE, 'userId': 42,
                                    'message': 'Enter the code from your authenticator app.'})
@@ -65,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/v2/auth/login/totp':
             if form.get('totpToken') != CHALLENGE:
                 return self.reply({'error': 'invalid_challenge'})
+            if st.terminated:  # AccountTerminatedAdvice: the code step can't issue a session
+                return self.reply({'error': 'account_terminated', 'message': 'Account terminated'}, 403)
             if st.locked:
                 return self.reply({'error': 'totp_locked',
                                    'message': 'Too many wrong codes. Try again after 2026-12-03T10:15:00Z.'})
@@ -78,6 +83,16 @@ class Handler(BaseHTTPRequestHandler):
             if st.attempts >= 5:
                 return self.reply({'error': 'too_many_attempts'})
             return self.reply({'error': 'wrong_code', 'message': 'That code is wrong.'})
+        self.send_response(404)
+        self.end_headers()
+
+    def do_GET(self):
+        st = self.server.state
+        st.requests.append((self.path, {}))
+        if self.path.startswith('/api/v2/auth/me'):
+            if st.terminated:  # TokenAuthenticationFilter's answer
+                return self.reply({'error': 'account_terminated', 'message': 'Account terminated'}, 403)
+            return self.reply({'id': 42, 'email': 'me@example.com', 'rolePermissionLevel': 1})
         self.send_response(404)
         self.end_headers()
 
@@ -166,6 +181,45 @@ class LoginTests(unittest.TestCase):
         self.login('--totp-code', GOOD_CODE)  # ignored: never asked for
         self.assertEqual([], self.totp_calls())
         self.assertEqual('session-token', self.creds()['token'])
+
+    # --- terminated accounts
+
+    def test_terminated_account_login_says_so(self):
+        self.state.terminated = True
+        self.state.totp = False
+        r = self.login(success=False)
+        self.assertIn('Account terminated', r.stderr + r.stdout)
+        self.assertIsNone(self.creds())
+
+    def test_terminated_during_the_code_step_says_so(self):
+        self.login('--totp-code', GOOD_CODE)  # a saved session for the account
+        self.state.terminated = False
+        st = self.state
+        # Terminated between the password and the code: the code step answers 403.
+        orig = Handler.do_POST
+
+        def terminate_after_password(handler):
+            orig(handler)
+            if handler.path == '/api/v2/auth/login':
+                st.terminated = True
+        Handler.do_POST = terminate_after_password
+        try:
+            r = self.login('--totp-code', GOOD_CODE, success=False)
+        finally:
+            Handler.do_POST = orig
+        self.assertIn('Account terminated', r.stderr + r.stdout)
+        self.assertNotIn('The server said no', r.stderr + r.stdout)
+        self.assertIsNone(self.creds())  # the saved session of that account is gone
+
+    def test_saved_session_of_a_terminated_account_is_removed(self):
+        self.login('--totp-code', GOOD_CODE)
+        self.assertIsNotNone(self.creds())
+        self.state.terminated = True
+        r = subprocess.run([self.binary, '--no-unicode', '--no-color', '--noninteractive', '--api-url', self.base, 'me'],
+                           env=self.env(), cwd=self.root, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(0, r.returncode, r.stdout)
+        self.assertIn('Account terminated', r.stderr + r.stdout)
+        self.assertIsNone(self.creds())
 
     # --- typed at a prompt
 

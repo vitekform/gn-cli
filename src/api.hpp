@@ -29,6 +29,16 @@ struct Unauthorized : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// An admin terminated the account (the server's error code account_terminated): it can't sign
+// in again, and every token it had is revoked, the CLI's licence to use the services with it
+// included. Nothing the CLI does will change that.
+struct AccountTerminated : std::runtime_error {
+    AccountTerminated() : std::runtime_error("Account terminated") {}
+};
+
+// The error code the server answers a terminated account with: in a login's body, or a 403's.
+inline constexpr const char* kAccountTerminated = "account_terminated";
+
 // Mirrors AuthAPI.LoginResponse.
 struct LoginResponse {
     std::string error;  // "ok" on success
