@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.2
+
+- Updated embedded Terms of Service (`TERMS.en.md`, effective 1 January 2027) to match the website's
+  updated Terms (`@ganamaga.me` contact addresses and current service features). Because the
+  embedded texts changed, existing `gn-cli` installations will prompt to re-accept them.
+- Removed unaccepted contributor notices from `LICENSE` and `homebrew/LICENSE`.
+
 ## 2.3.1
 
 - Terminated accounts. When an administrator has terminated the account, the server answers
