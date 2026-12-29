@@ -321,8 +321,17 @@ int info(const Context& ctx) {
     // Account
     std::string fallback_email = session ? session->email : (self ? str(*self, "email") : "");
     std::string fallback_id = session ? std::to_string(session->user_id) : (self ? str(*self, "userId") : "");
+    // A service account (a machine's, managed in gn-admin) has a name instead of an email, and no
+    // role: it holds permission nodes only. Servers from before them send no "kind".
+    const json& owner = me ? *me : self ? *self : json::object();
+    const bool service = str(owner, "kind") == "service";
     term::section_begin("Account");
-    if (me) {
+    if (service) {
+        std::string name = str(owner, "displayName");
+        if (name.rfind("service:", 0) == 0) name.erase(0, 8);
+        term::row("Service account", term::bold(name));
+        term::row("User ID", str(owner, me ? "id" : "userId", fallback_id));
+    } else if (me) {
         term::row("Email", term::bold(str(*me, "email", fallback_email)));
         term::row("User ID", str(*me, "id", fallback_id));
         std::string role = str(*me, "roleHumanReadable");
@@ -341,7 +350,18 @@ int info(const Context& ctx) {
     term::section_end();
 
     // Permissions
-    if (me) {
+    if (me && service) {
+        term::section_begin("Permissions");
+        // Layers of nodes, the account's own first. A service account is in no group, so has just that one.
+        std::vector<std::string> nodes;
+        if (auto it = me->find("permissions"); it != me->end() && it->is_array())
+            for (const auto& layer : *it)
+                for (const auto& node : layer)
+                    if (node.is_string()) nodes.push_back(node.get<std::string>());
+        term::row("Nodes", nodes.empty() ? term::dim("none") : std::to_string(nodes.size()));
+        for (const auto& n : nodes) std::cout << term::dim(G.vbar) << "   " << term::cyan(G.bullet) << ' ' << n << '\n';
+        term::section_end();
+    } else if (me) {
         term::section_begin("Permissions");
         bool custom = me->value("customPermissionsEnabled", false);
         term::row("Custom permissions", custom ? term::green("enabled") : term::dim("disabled"));

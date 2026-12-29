@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.3
+
+- `gn me` with a service account's CLI token. Service accounts belong to machines and have a name
+  instead of an email: it shows that name and the permission nodes the account holds, where it
+  would have shown an empty email and the role "none". `--json` passes on the server's new
+  `kind` and `displayName`. Nothing changes for other accounts or with older servers.
+- `tests/test_info.py` covers both.
+
 ## 2.3.2
 
 - Updated embedded Terms of Service (`TERMS.en.md`, effective 1 January 2027) to match the website's
