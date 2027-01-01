@@ -176,12 +176,6 @@ std::string full_help() {
               << "  " << green("admin password") << " <user>          Set a new one (root; --password-stdin)\n"
               << "  " << green("admin credits") << " <user> [set|add|sub <amount>]\n"
               << "  " << green("admin usage") << " / " << green("providers") << " / " << green("models") << " / " << green("oauth-clients") << "\n\n"
-              << bold("Smart home") << " " << dim("(the smartHome permission)") << "\n"
-              << "  " << green("home") << "                        Devices with their readings (also: home rooms)\n"
-              << "  " << green("home room") << " <room> <°C> [±°C]  Set a room's target temperature\n"
-              << "  " << green("home poll") << "                   Ask every device to report, then list them\n"
-              << "  " << green("home config") << " <device> room=… task=… state=…   Reconfigure one (id or its start)\n"
-              << "  " << green("home reset") << " <device>  /  " << green("home fun") << " <device> on|off\n\n"
               << bold("Booru and comics") << " " << dim("(the gelbooru permission)") << "\n"
               << "  " << green("booru") << " <tags>                Search the mirror (--page, --limit, --no-ai)\n"
               << "  " << green("booru tags") << " <prefix>  /  " << green("booru show") << " <id>\n"
@@ -472,6 +466,7 @@ struct Group {
     std::vector<std::string> names;
     std::vector<Sub> subs;  // empty: the group is a command by itself
     Run run = nullptr;      // without subs: the command; with subs: what any other word runs (drop <file>)
+    bool removed = false;   // kept only to say that the feature is gone; not completed
 };
 
 int help_command(const commands::Context& ctx) {
@@ -548,10 +543,7 @@ const std::vector<Group>& groups() {
         {{"bakalink"},
          {{{"accounts", "account"}, bakalink_accounts}, {{"komens"}, bakalink_komens}, {{"marks", "znamky"}, bakalink_marks},
           {{"timetable", "rozvrh"}, bakalink_timetable}}},
-        {{"home", "smarthome"},
-         {{{"nodes", "devices", "ls"}, home_nodes}, {{"rooms"}, home_rooms}, {{"room"}, home_room},
-          {{"poll"}, home_poll}, {{"config"}, home_config}, {{"reset"}, home_reset}, {{"fun"}, home_fun}},
-         home_nodes},
+        {{"home", "smarthome"}, {}, home_removed, /*removed=*/true},
         {{"admin"},
          {{{"users"}, admin_users}, {{"user"}, admin_user}, {{"create-user"}, admin_create_user},
           {{"perms", "permissions"}, admin_perms}, {{"password"}, admin_password}, {{"credits"}, admin_credits},
@@ -638,7 +630,7 @@ std::vector<std::string> complete(const std::vector<std::string>& before, const 
         else if (prev == "--expires") out = {"1h", "24h", "7d", "30d", "90d", "1y", "never"};
         else if (prev == "--scope" || prev == "-s")
             out = {"account:read", "credits:read", "passkeys:read", "api-tokens:read", "s3:read", "s3:write",
-                   "s3:share", "tmp:read", "tmp:write", "files:read", "files:write", "chat:read", "chat:write", "api-tokens:write", "imagen:read", "imagen:write", "tts", "breeze:read", "breeze:write", "smarthome:read", "smarthome:write", "kathars:admin", "booru:read", "comics:read", "roleplay:read", "roleplay:write", "vault", "rsys:read", "rsys:publish", "rsys:admin", "rsys:maven", "bakalink:read", "bakalink:manage"};
+                   "s3:share", "tmp:read", "tmp:write", "files:read", "files:write", "chat:read", "chat:write", "api-tokens:write", "imagen:read", "imagen:write", "tts", "breeze:read", "breeze:write", "kathars:admin", "booru:read", "comics:read", "roleplay:read", "roleplay:write", "vault", "rsys:read", "rsys:publish", "rsys:admin", "rsys:maven", "bakalink:read", "bakalink:manage"};
     } else if (!current.empty() && current[0] == '-') {
         for (const auto& o : kOptions) out.push_back(o.name);
     } else {
@@ -651,7 +643,8 @@ std::vector<std::string> complete(const std::vector<std::string>& before, const 
             positional.push_back(before[i]);
         }
         if (positional.empty()) {
-            for (const auto& g : groups()) out.insert(out.end(), g.names.begin(), g.names.end());
+            for (const auto& g : groups())
+                if (!g.removed) out.insert(out.end(), g.names.begin(), g.names.end());
         } else if (positional.size() == 1) {
             if (const Group* g = find_group(positional[0]))
                 for (const auto& sub : g->subs) out.insert(out.end(), sub.names.begin(), sub.names.end());
@@ -754,7 +747,7 @@ int dispatch(Invocation& inv) {
         };
         // Local notices, terms, licence, help and completions need no service-terms acceptance.
         static const std::vector<std::string> exempt = {"terms", "license", "completion", "help"};
-        if (group && !named(exempt, group->names[0]) && !commands::require_terms(ctx)) return 1;
+        if (group && !group->removed && !named(exempt, group->names[0]) && !commands::require_terms(ctx)) return 1;
         if (!group) {
             rc = usage_error("unknown command '" + cmd + "'");
         } else if (group->subs.empty()) {
@@ -791,6 +784,9 @@ int dispatch(Invocation& inv) {
         rc = 1;
     } catch (const http::TransportError& e) {
         term::error(std::string("Could not reach the server: ") + e.what());
+        rc = 1;
+    } catch (const api::FeatureRemoved& e) {
+        term::error(std::string(e.what()) + ". The service no longer has what this command uses; gn-cli update gets the newest gn-cli.");
         rc = 1;
     } catch (const api::ApiError& e) {
         term::error(std::string("The server said no: ") + e.what());

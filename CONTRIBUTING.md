@@ -12,6 +12,7 @@ cmake --build build --parallel 2
 python3 tests/test_rsys.py --binary build/gn-cli -v
 python3 tests/test_login.py --binary build/gn-cli -v
 python3 tests/test_info.py --binary build/gn-cli -v
+python3 tests/test_removed.py --binary build/gn-cli -v
 python3 tests/test_publish_manifest.py -v
 cmake --install build --prefix dist
 ./dist/bin/gn --version

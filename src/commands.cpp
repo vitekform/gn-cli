@@ -267,6 +267,13 @@ int auth_logout(const Context&) {
 // ── shared ─────────────────────────────────────────────────────────────────
 
 
+// ── home (removed) ─────────────────────────────────────────────────────────
+
+int home_removed(const Context&) {
+    term::error("Feature Removed. Smart Home is no longer part of the service.");
+    return 1;
+}
+
 // ── info / me ──────────────────────────────────────────────────────────────
 
 int info(const Context& ctx) {

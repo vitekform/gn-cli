@@ -77,6 +77,15 @@ std::string server_error(const http::Response& res) {
     return details.empty() ? msg : msg + " [" + details + "]";
 }
 
+// Throws what an error answer means.
+[[noreturn]] void refuse(const http::Response& res) {
+    if (res.status == 410) {
+        json j = json::parse(res.body, nullptr, false);
+        if (j.is_object() && str_or_empty(j, "error") == "feature_removed") throw FeatureRemoved();
+    }
+    throw ApiError(res.status, server_error(res));
+}
+
 }  // namespace
 
 std::string default_user_agent() {
@@ -124,7 +133,7 @@ LoginResponse Client::post_login(const std::string& path, const http::Form& form
         lr.error = kAccountTerminated;
         return lr;
     }
-    if (res.status >= 400) throw ApiError(res.status, server_error(res));
+    if (res.status >= 400) refuse(res);
     json j = parse_body(res);
 
     LoginResponse lr;
@@ -182,7 +191,7 @@ http::Response Client::authed(const std::function<http::Response(const http::Hea
     }
     if (res.status == 401)
         throw Unauthorized(using_cli_token() ? server_error(res) : "the server refused the saved session");
-    if (res.status >= 400) throw ApiError(res.status, server_error(res));
+    if (res.status >= 400) refuse(res);
     return res;
 }
 
@@ -297,13 +306,13 @@ void Client::stream_events(const std::string& path, const http::Form& form, conf
 
 json Client::get_public(const std::string& path, long timeout_s) {
     http::Response res = http::get(base_ + path, {}, ua_, timeout_s);
-    if (res.status >= 400) throw ApiError(res.status, server_error(res));
+    if (res.status >= 400) refuse(res);
     return parse_ok(res);
 }
 
 void Client::download_public(const std::string& url, const http::Sink& sink, const http::Progress& progress) {
     http::Response res = http::download(url, {}, ua_, sink, progress);
-    if (res.status >= 400) throw ApiError(res.status, server_error(res));
+    if (res.status >= 400) refuse(res);
 }
 
 std::optional<json> Client::try_get_authed(const std::string& path, config::Credentials* creds) {

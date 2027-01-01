@@ -241,24 +241,6 @@ gn admin usage | providers | models | oauth-clients
 what the list says and nothing its role would grant; `perms … role` switches
 back.
 
-## Smart home
-
-The smart home's devices and rooms (the `smartHome` permission; CLI tokens need
-`smarthome:read`, and `smarthome:write` for anything that sends a command):
-
-```
-gn home                                   # devices: type, room, temperature, humidity, last seen
-gn home rooms                             # each room's temperature against its target
-gn home room living_room 21.5 0.5         # target and threshold, °C
-gn home poll                              # ask every device to report, then list them
-gn home config a1b2 room=kitchen task=HAC:kitchen:5,6 state=SLAVE
-gn home reset a1b2                        # asks first
-gn home fun a1b2 on
-```
-
-A device is its id or the start of it. `config` keeps whatever you don't
-change, since the backend replaces room, tasks and state together.
-
 ## Booru and comics
 
 The booru mirror and the crawled comics (the `gelbooru` permission; CLI tokens
@@ -682,8 +664,6 @@ scopes list, and the server refuses everything else with `403 insufficient_scope
 | `tts` | `GET`/`POST /api/v2/tts/voices`, `DELETE …/voices/{id}`, `GET /api/v2/tts/generate` (needs aiTTS) |
 | `breeze:read` | `GET /api/v2/tts/breeze/status`, `…/voices`, `…/voices/{name}`: the Breeze TTS server's state and your Breeze voices (needs aiTTS) |
 | `breeze:write` | `POST /api/v2/tts/breeze/synthesize`, `…/stream`, `…/voices`, `…/load`, `…/unload`, `DELETE …/voices/{name}` (unload needs the admin panels too) |
-| `smarthome:read` | `GET /api/v2/smarthome/nodes`, `…/rooms` (needs smartHome) |
-| `smarthome:write` | `POST /api/v2/smarthome/rooms`, `…/nodes/*`: commands to the devices |
 | `vault` | `POST /api/v2/secure-storage/*`: list, extract, hide and share vault files (needs s3, or gallery to read) |
 | `roleplay:read` | `GET` characters, personas, background cards, chats and `/api/v2/ai/models` (needs aiRoleplayBasic) |
 | `roleplay:write` | start, delete and talk in roleplay chats, regenerate replies (spends credits) |

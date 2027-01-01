@@ -11,6 +11,7 @@ python3 tests/test_rsys.py --binary build/gn-cli -v
 ```
 
 `test_info.py` covers `gn me` for a person and for a service account.
+`test_removed.py` covers removed features: `gn home`, and a server answering `feature_removed`.
 
 `test_login.py` covers `auth login` the same way, against a mock of the auth endpoints:
 password logins, and accounts with an authenticator app, both with `--totp-code` and

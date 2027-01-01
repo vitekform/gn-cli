@@ -222,13 +222,8 @@ int admin_providers(const Context& ctx);
 int admin_models(const Context& ctx);
 int admin_oauth_clients(const Context& ctx);
 
-int home_nodes(const Context& ctx);
-int home_rooms(const Context& ctx);
-int home_room(const Context& ctx);
-int home_poll(const Context& ctx);
-int home_config(const Context& ctx);
-int home_reset(const Context& ctx);
-int home_fun(const Context& ctx);
+// gn home: Smart Home was removed from the service; says so.
+int home_removed(const Context& ctx);
 
 int kathars_staff(const Context& ctx);
 int kathars_punishments(const Context& ctx);

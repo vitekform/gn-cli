@@ -24,6 +24,11 @@ struct ApiError : std::runtime_error {
     ApiError(long status_code, const std::string& msg) : std::runtime_error(msg), status(status_code) {}
 };
 
+// The server dropped the feature this call belonged to (410 with its error code feature_removed).
+struct FeatureRemoved : ApiError {
+    FeatureRemoved() : ApiError(410, "Feature Removed") {}
+};
+
 // The session is gone and could not be renewed; the user has to log in again.
 struct Unauthorized : std::runtime_error {
     using std::runtime_error::runtime_error;

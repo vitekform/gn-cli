@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0
+
+- Smart Home was removed from the service, so `gn home` is gone with its subcommands. `gn home`
+  (and `gn smarthome`) now only says "Feature Removed" and exits with status 1, without a login
+  or a request. The `smarthome:read` and `smarthome:write` scopes and the `smartHome` permission
+  are no longer offered by completion and `admin perms`.
+- Any call the server answers with `feature_removed` (410) is reported as "Feature Removed"
+  instead of "The server said no".
+- `tests/test_removed.py` covers both.
+
 ## 2.3.3
 
 - `gn me` with a service account's CLI token. Service accounts belong to machines and have a name
